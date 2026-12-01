@@ -121,6 +121,63 @@ describe("estimatePixelWidth", () => {
   it("is monotonic in length for uniform text", () => {
     assert.ok(estimatePixelWidth("aaaaaaaaaa") > estimatePixelWidth("aaaaa"));
   });
+
+  // Measured 2026-12-01 in headless Chrome (20px Arial, sans-serif, layout
+  // widths) for the #74 calibration — these are real values, not guesses.
+  // The refit table must stay within 5% of Chrome on every title here.
+  it("matches headless-Chrome 20px Arial widths within 5%", () => {
+    const cases: Array<[string, number]> = [
+      ["How to Start a Vegetable Garden for Beginners", 418],
+      ["Best Wireless Headphones 2026 - Top 10 Picks & Reviews", 522],
+      ["Cheap Flights from New York to London - Compare & Save 40%", 569],
+      ["COVID-19: Symptoms, Treatment & Prevention | CDC Guidelines", 579],
+      ["The 100 Best Movies of All Time, Ranked by Critics (2026)", 517],
+      ["Buy Nike Air Max 270 Men's Running Shoes - Black/White, Size 10", 593],
+      ["WWWWWWWWWW", 189],
+      ["IIIIIIIIII", 56],
+      ["mmmmmmmmmm", 167],
+    ];
+    for (const [title, measured] of cases) {
+      const est = estimatePixelWidth(title);
+      assert.ok(
+        Math.abs(est - measured) <= Math.max(3, measured * 0.05),
+        `${title}: estimated ${est}px, Chrome measured ${measured}px`,
+      );
+    }
+  });
+
+  it("matches Chrome on non-Latin titles within 5%", () => {
+    const cases: Array<[string, number]> = [
+      ["日本語のタイトル：初心者向けガイドとヒント", 420],
+      ["Как приготовить борщ: классический рецепт с фото", 480],
+      ["مراجعة أفضل الهواتف الذكية لعام 2026", 326],
+    ];
+    for (const [title, measured] of cases) {
+      const est = estimatePixelWidth(title);
+      assert.ok(
+        Math.abs(est - measured) <= Math.max(3, measured * 0.05),
+        `${title}: estimated ${est}px, Chrome measured ${measured}px`,
+      );
+    }
+  });
+
+  it("gives CJK characters the full em width", () => {
+    assert.equal(estimatePixelWidth("日本語"), 60);
+  });
+
+  it("counts digits at the tabular 11.1px", () => {
+    assert.equal(estimatePixelWidth("0123456789"), 111);
+  });
+
+  it("scales linearly with font size (descriptions render at 14px)", () => {
+    const title = "How to Start a Vegetable Garden for Beginners";
+    assert.equal(estimatePixelWidth(title, 14), Math.round(estimatePixelWidth(title) * 0.7));
+    // A 120-char description measured 746px at 14px in Chrome.
+    const desc =
+      "Learn how to grow fresh vegetables at home with our beginner-friendly guide, tips, and step-by-step plans for any space.";
+    const est14 = estimatePixelWidth(desc, 14);
+    assert.ok(Math.abs(est14 - 746) <= 746 * 0.05, `description: estimated ${est14}px, Chrome measured 746px`);
+  });
 });
 
 describe("collectSecurityHeaders", () => {
