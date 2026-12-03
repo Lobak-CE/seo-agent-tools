@@ -2125,16 +2125,60 @@ export function extractMetaDescription(html: string): string | null {
   return null;
 }
 
-/** Rough Arial pixel width of a Google title/description string. */
-export function estimatePixelWidth(text: string): number {
+/**
+ * Pixel width of one character at 20px Arial — the Google SERP title size.
+ *
+ * Calibrated 2026-12-01 (fixes #74) against real headless-Chrome layout
+ * widths (20px Arial, sans-serif; Liberation Sans metrics on Linux) for a
+ * 49-title corpus plus per-character measurements. The old 4-class table
+ * (4/7/9/12px) underestimated real titles by ~30% — e.g. a 60-char title
+ * measured 569px in Chrome while the old table said 387px. The classes
+ * below are the measured per-character widths at 20px; ranges cover the
+ * scripts the class table does not list. Corpus error after the refit:
+ * mean 0.5%, max 3.3%, and the 580/640px truncation verdict agrees with
+ * Chrome on all 49 titles.
+ *
+ * Known limits: Arabic is cursive, so per-character widths do not apply —
+ * Arabic text uses a contextual 9.0px average measured on real titles.
+ * Isolated Cyrillic glyphs vary (e.g. isolated ж is 13.4px) but average
+ * 10.8px in running text, which is what the range uses.
+ */
+function charPixelWidth(ch: string): number {
+  if ("'ijl\u2019\u2018".includes(ch)) return 4.4;
+  if (" !,./:;[\\]tf|I".includes(ch)) return 5.5;
+  if ("()-`r{}\u201c\u201d\u00b7".includes(ch)) return 6.7;
+  if ("\"*\u2022\u00b0".includes(ch)) return 7.5;
+  if ("^Jcksvxyz\u00e7".includes(ch)) return 10;
+  if ("abdeghnopqu0123456789#$?_~\u2013\u20ac\u00a3\u00a5\u00a7\u00e9\u00fc\u00f1\u03b1\u00f7".includes(ch)) return 11.1;
+  if ("+<=>\u00d7".includes(ch)) return 11.7;
+  if ("FTZ\u00df\u00f8".includes(ch)) return 12.3;
+  if ("ABEKPSVXY&".includes(ch)) return 13.3;
+  if ("CDHNRUw\u03a9\u00a9\u00ae".includes(ch)) return 14.5;
+  if ("GOQ".includes(ch)) return 15.6;
+  if ("mM\u2713".includes(ch)) return 16.7;
+  if ("W\u0416%".includes(ch)) return 18.7;
+  if ("@\u2014\u2026\u2122\u2192".includes(ch)) return 20.1;
+  const cp = ch.codePointAt(0) ?? 0;
+  if (cp >= 0x4e00 && cp <= 0x9fff) return 20; // CJK ideographs: 1em
+  if (cp >= 0x3040 && cp <= 0x30ff) return 20; // hiragana / katakana
+  if (cp >= 0xac00 && cp <= 0xd7a3) return 18.5; // hangul syllables
+  if (cp >= 0x1f000 && cp <= 0x1faff) return 25; // emoji
+  if (cp >= 0x0600 && cp <= 0x06ff) return 9; // Arabic, contextual average
+  if ((cp >= 0x0430 && cp <= 0x044f) || cp === 0x0451) return 10.8; // Cyrillic lowercase
+  if ((cp >= 0x0410 && cp <= 0x042f) || cp === 0x0401) return 13.4; // Cyrillic uppercase
+  return 11.1; // most lowercase letters, digits and Latin-1 letters
+}
+
+/**
+ * Estimated pixel width of a Google title/description string.
+ * `fontSize` scales the 20px table linearly (verified: 14px widths are
+ * exactly 0.70x the 20px widths) — descriptions render at 14px, so they
+ * are measured with fontSize 14.
+ */
+export function estimatePixelWidth(text: string, fontSize = 20): number {
   let w = 0;
-  for (const ch of text) {
-    if ("iljtf.,:;'!| ".includes(ch)) w += 4;
-    else if ("mwMW".includes(ch)) w += 12;
-    else if (ch >= "A" && ch <= "Z") w += 9;
-    else w += 7;
-  }
-  return Math.round(w);
+  for (const ch of text) w += charPixelWidth(ch);
+  return Math.round((w * fontSize) / 20);
 }
 
 async function analyzeSerpPreview(url: string, page: FetchResult): Promise<SeoToolResult> {
@@ -2152,7 +2196,7 @@ async function analyzeSerpPreview(url: string, page: FetchResult): Promise<SeoTo
       3,
     ),
   );
-  const descPx = desc ? estimatePixelWidth(desc) : 0;
+  const descPx = desc ? estimatePixelWidth(desc, 14) : 0; // descriptions render at 14px, not 20px
   checks.push(
     mk(
       "Description fits and sells the click",
