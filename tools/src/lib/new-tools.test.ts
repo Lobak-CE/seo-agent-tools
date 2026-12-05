@@ -10,8 +10,10 @@ import {
   collectHeadings,
   collectSecurityHeaders,
   countSyllables,
+  detectNonEnglishText,
   estimatePixelWidth,
   extractMetaDescription,
+  extractPageLanguage,
   extractTitle,
   extractVisibleText,
   readabilityStats,
@@ -54,6 +56,55 @@ describe("extractVisibleText", () => {
   });
 });
 
+describe("detectNonEnglishText", () => {
+  it("does not flag plain English prose or one accented loanword", () => {
+    assert.equal(detectNonEnglishText("The quick brown fox jumps over the lazy dog."), false);
+    assert.equal(detectNonEnglishText("We met at the café to discuss the clear public report."), false);
+    assert.equal(detectNonEnglishText("We met at the café to discuss my résumé."), false);
+    assert.equal(detectNonEnglishText("I write clear guides. I share useful tips. I help readers."), false);
+    assert.equal(detectNonEnglishText("I write clear guides. I share useful tips. I help readers.", "en"), false);
+    // Stopword hits and distinct words must come from one language: Italian
+    // supplies "per" x3 and Dutch supplies "die"/"is", but neither passes alone.
+    assert.equal(detectNonEnglishText("Prices per die, per mold, per tool: each item is listed."), false);
+  });
+
+  it("does not throw on unknown or inherited entity names", () => {
+    assert.equal(detectNonEnglishText("The clear public report &Constructor; helps readers."), false);
+  });
+
+  it("flags accented, decomposed and entity-encoded Spanish prose", () => {
+    assert.equal(detectNonEnglishText("La información útil ayuda a los lectores."), true);
+    assert.equal(detectNonEnglishText("La informacio\u0301n u\u0301til ayuda a los lectores."), true);
+    assert.equal(detectNonEnglishText("La informaci&oacute;n &uacute;til ayuda a los lectores."), true);
+  });
+
+  it("flags meaningful non-Latin script text but not one foreign name", () => {
+    assert.equal(detectNonEnglishText("นี่คือประโยคภาษาไทยที่ชัดเจนและอ่านง่าย"), true);
+    assert.equal(
+      detectNonEnglishText("The report cites 李雷 in one paragraph about clear writing and simple public guidance."),
+      false,
+    );
+  });
+
+  it("recognizes unaccented Latin-script languages by stopwords or lang metadata", () => {
+    assert.equal(
+      detectNonEnglishText("Halaman ini membantu pembaca memahami informasi dengan jelas dan cepat."),
+      true,
+    );
+    assert.equal(detectNonEnglishText("Halaman ini jelas.", "id"), true);
+    assert.equal(extractPageLanguage('<html data-lang="en" lang="id">'), "id");
+    assert.equal(readabilityStats("Halaman ini jelas.", "id").nonEnglish, true);
+  });
+
+  it("reads the exact meta content attribute, not data-content", () => {
+    assert.equal(
+      extractPageLanguage('<meta http-equiv="content-language" data-content="en" content="id">'),
+      "id",
+    );
+    assert.equal(extractPageLanguage('<meta name="language" data-content="id" content="en">'), "en");
+  });
+});
+
 describe("countSyllables", () => {
   it("handles short and silent-e words", () => {
     assert.equal(countSyllables("cat"), 1);
@@ -84,6 +135,11 @@ describe("readabilityStats", () => {
       "The conceptualization of interdisciplinary methodological frameworks necessitates a comprehensive re-evaluation of pre-existing paradigmatic assumptions.";
     const s = readabilityStats(dense);
     assert.ok(s.flesch < 40, `expected dense prose under 40, got ${s.flesch}`);
+  });
+
+  it("marks non-English prose as English-calibrated", () => {
+    const s = readabilityStats("La información útil ayuda a los lectores. El texto es claro y directo.");
+    assert.equal(s.nonEnglish, true);
   });
 
   it("handles empty text without dividing by zero", () => {
