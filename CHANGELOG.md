@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- BotView view and generate modes now have unit tests (`tools/test_botview_view_generate.py`, 7 tests) (#129, fixes #127) (2026-12-06).
+- The 4 new analyzers (headings, readability, serp-preview, security-headers) are now exposed in the web UI (#87, fixes #72) (2026-12-04).
+- BotView site-overview crawl mode (#38, fixes #7) (2026-11-30).
+- Open Graph/Twitter meta tags and a favicon on the GitHub Pages site (#52, fixes #45) (2026-11-30).
+- `og:image` for the GitHub Pages site (#68, fixes #59) (2026-11-30).
+- Unit tests for the `tools/botview.py` audit path, plus a fix for wildcard robots rules (#66, fixes #39) (2026-11-30).
+- CI now validates `SKILL.md` structure (#56, fixes #42) (2026-11-30).
 - Competitor-study wave 2 (2026-11-30): the Images checker now
   fetches the actual image files (up to 12 unique srcs) — broken
   images (HTTP ≥ 400 / unreachable) and file weight (>200 KB) are
@@ -42,26 +49,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   generation) and `ecommerce-seo` (money pages, facet traps, dead
   products, feeds) — the suite is now 10 skills, all passing the format
   validator (2026-11-30).
-
-### Fixed
-- `skills/.expected-incomplete` still listed schema-gaps after its
-  expansion merged, which failed the skill-format validator on main;
-  the list is now empty (2026-11-30).
-- BotView counted text chunks inside a single `<h1>` as multiple headings,
-  falsely flagging pages whose heading text is split across nested markup.
-  `PageParser` now counts `<h1>` elements (2026-11-30).
-- Nested `<h1>` before the previous one closes, an empty unclosed `<h1>`
-  at end-of-file, and words split across inline markup ("Hel<b>lo</b>")
-  are now counted/joined correctly in `PageParser`.
-- The sitemap check now says `fetch failed (HTTP …)` when the fetch
-  fails, instead of the same "missing/empty" as a genuinely empty sitemap.
-- README sample-audit score corrected to 100/100; the ai-visibility skill
-  no longer says BotView counts H1 text nodes (2026-11-30).
-- Re-ran the frinjo.me sample audit with the fix: 100/100 (was 94/100);
-  `examples/sample-audit-report.md` updated from the real re-run
-  (2026-11-30).
-
-### Added
 - CI now runs the BotView Python unit tests (`tools/test_botview_overview.py`,
   10 tests) on every push and PR (#58) (2026-11-30).
 - Test suite for the 18 analyzers in `tools/src/lib/seo-tools.ts`:
@@ -82,7 +69,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Agent suite (`agents/SKILL.md`) and the MIT license (2026-11-26).
 - Initial project README (2026-11-26).
 
+### Fixed
+- README tests count corrected from 123 to 135 (#128, fixes #126) (2026-12-06).
+- CI runs the BotView unit tests once instead of twice (#122, fixes #117) (2026-12-05).
+- Readability scores calibrated for English are now flagged for non-English text (#85, fixes #75) (2026-12-05).
+- Stale counts in README, the docs page and CHANGELOG corrected after the Nov 30-Dec 1 growth wave (#109, fixes #103) (2026-12-03).
+- `estimatePixelWidth` calibrated against real Chrome title rendering (#96, fixes #74) (2026-12-03).
+- Stale guards removed from the CI typescript job (#63, fixes #57) (2026-11-30).
+- `skills/.expected-incomplete` still listed schema-gaps after its
+  expansion merged, which failed the skill-format validator on main;
+  the list is now empty (2026-11-30).
+- BotView counted text chunks inside a single `<h1>` as multiple headings,
+  falsely flagging pages whose heading text is split across nested markup.
+  `PageParser` now counts `<h1>` elements (2026-11-30).
+- Nested `<h1>` before the previous one closes, an empty unclosed `<h1>`
+  at end-of-file, and words split across inline markup ("Hel<b>lo</b>")
+  are now counted/joined correctly in `PageParser`.
+- The sitemap check now says `fetch failed (HTTP …)` when the fetch
+  fails, instead of the same "missing/empty" as a genuinely empty sitemap.
+- README sample-audit score corrected to 100/100; the ai-visibility skill
+  no longer says BotView counts H1 text nodes (2026-11-30).
+- Re-ran the frinjo.me sample audit with the fix: 100/100 (was 94/100);
+  `examples/sample-audit-report.md` updated from the real re-run
+  (2026-11-30).
+- Robots.txt parser verified against RFC 9309 and the gaps found were
+  fixed (#23) (2026-11-30).
+
 ### Changed
+- The content-clusters skill is now a full step-by-step workflow (#50, fixes #17) (2026-11-30).
+- The local-seo skill is now a full step-by-step workflow (#37, fixes #16) (2026-11-30).
+- The schema-gaps skill is now a full step-by-step workflow (#55, fixes #15) (2026-11-30).
 - Five skills expanded into full step-by-step workflows: brand-mentions
   (#24), technical-audit (#29), ai-visibility (#31), llms-txt (#32), and
   gsc-regex (#33) (2026-11-30).
@@ -91,9 +107,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   PerplexityBot, GPTBot, ClaudeBot, Google-Extended, CCBot, Bytespider,
   and Meta-ExternalAgent (#27) (2026-11-30). Claude-Web was retired by
   Anthropic and is not in the list (see Added above).
-
-### Fixed
-- Robots.txt parser verified against RFC 9309 and the gaps found were
-  fixed (#23) (2026-11-30).
 
 [Unreleased]: https://github.com/rootsiemen/seo-agent-tools/commits/main
