@@ -70,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial project README (2026-11-26).
 
 ### Fixed
+- BotView now recognises canonical links whose `rel` is a multi-value token list (`rel="alternate canonical"`) or capitalised (`rel="Canonical"`); previously only an exact `rel="canonical"` was detected and such pages wrongly lost the 6-point Canonical URL check (2026-12-09).
 - Sample audit report checker count corrected from 13 to 18 (#140) (2026-12-09).
 - Skills docs no longer claim 13 checker tools; the suite has 18 analyzers (#138, fixes #136) (2026-12-08).
 - ai-visibility skill now lists the 10 current AI crawlers; retired Claude-Web dropped (#137, fixes #135) (2026-12-08).
