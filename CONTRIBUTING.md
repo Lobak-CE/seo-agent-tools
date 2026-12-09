@@ -48,7 +48,7 @@ python3 scripts/test_validate_skills.py   # unit tests for the validator itself
 
 CI runs both on every push and pull request, and fails a PR that adds a skill missing any required section.
 
-**Skills still being expanded.** One skill predates this format and is being expanded to it (schema-gaps #15). It is listed in `skills/.expected-incomplete`, so the validator reports it as a warning instead of failing — an in-progress expansion never breaks CI for unrelated PRs. If you finish expanding it, remove it from that file in the same PR; the validator fails if a listed skill now passes every check, so the list cannot go stale.
+**Skills still being expanded.** While a skill is being expanded to the full format, it can be listed in `skills/.expected-incomplete`, so the validator reports it as a warning instead of failing — an in-progress expansion never breaks CI for unrelated PRs. If you finish expanding it, remove it from that file in the same PR; the validator fails if a listed skill now passes every check, so the list cannot go stale.
 
 ## How
 
