@@ -70,6 +70,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial project README (2026-11-26).
 
 ### Fixed
+- Sample audit report checker count corrected from 13 to 18 (#140) (2026-12-09).
+- Skills docs no longer claim 13 checker tools; the suite has 18 analyzers (#138, fixes #136) (2026-12-08).
+- ai-visibility skill now lists the 10 current AI crawlers; retired Claude-Web dropped (#137, fixes #135) (2026-12-08).
+- CONTRIBUTING.md test count corrected from 107 to 135 (#132) (2026-12-07).
 - README tests count corrected from 123 to 135 (#128, fixes #126) (2026-12-06).
 - CI runs the BotView unit tests once instead of twice (#122, fixes #117) (2026-12-05).
 - Readability scores calibrated for English are now flagged for non-English text (#85, fixes #75) (2026-12-05).
