@@ -106,7 +106,12 @@ class PageParser(HTMLParser):
                 self._in_ldjson = True
         elif tag == "meta" and a.get("name", "").lower() == "description":
             self.meta_desc = a.get("content", "")
-        elif tag == "link" and a.get("rel") == "canonical":
+        elif tag == "link" and "canonical" in a.get("rel", "").lower().split():
+            # rel is a space-separated token list (HTML spec) and is
+            # case-insensitive: rel="alternate canonical" and
+            # rel="Canonical" are canonical links too. An exact
+            # string match missed them and the audit wrongly reported
+            # "Canonical URL: missing" (6 points) on such pages.
             self.canonical = a.get("href", "")
         elif tag == "a" and a.get("href"):
             self.links.append(a["href"])
