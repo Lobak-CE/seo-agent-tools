@@ -70,6 +70,23 @@ class PageParserTest(unittest.TestCase):
         self.assertEqual(p.meta_desc, "A perfect page for AI crawlers.")
         self.assertEqual(p.canonical, "https://example.com/")
 
+    def test_canonical_multi_value_rel(self):
+        # rel is a space-separated token list: "alternate canonical"
+        # is a canonical link.
+        p = self.parse('<link rel="alternate canonical" '
+                       'href="https://example.com/multi">')
+        self.assertEqual(p.canonical, "https://example.com/multi")
+
+    def test_canonical_rel_case_insensitive(self):
+        p = self.parse('<link rel="Canonical" '
+                       'href="https://example.com/case">')
+        self.assertEqual(p.canonical, "https://example.com/case")
+
+    def test_non_canonical_rel_ignored(self):
+        p = self.parse('<link rel="alternate" '
+                       'href="https://example.com/feed">')
+        self.assertEqual(p.canonical, "")
+
     def test_single_h1(self):
         p = self.parse(PERFECT_PAGE)
         self.assertEqual(p.h1, ["Perfect Heading"])

@@ -183,7 +183,7 @@ Evidence to record: the parse result, the checker result per URL, the Rich Resul
 
 ## Step 7 — Hand off and re-check
 
-This skill covers one site's schema gaps only — inventory, gap table, fix, validation. It is not a full SEO audit: that is the orchestrator in `agents/SKILL.md` plus the 13 checker tools in `tools/src/`.
+This skill covers one site's schema gaps only — inventory, gap table, fix, validation. It is not a full SEO audit: that is the orchestrator in `agents/SKILL.md` plus the checker tools in `tools/src/`.
 
 1. Hand the report to the Schema Markup Agent (`agents/SKILL.md` §3) for what this skill does not cover: conflicting or duplicated blocks across the whole template set, and schema on page types this run did not inventory.
 2. Re-run this skill after any template change that touches `<head>` or layout output — that is where schema silently breaks — and monthly otherwise. Record the date each time; an inventory without a date goes stale silently.
@@ -258,4 +258,4 @@ Severity scale (see [README.md](../../README.md#how-the-agent-suite-works)): **C
 
 ## What this is not
 
-Not a full SEO audit — that is the orchestrator and the 14 specialist agents in `agents/SKILL.md`, plus the 13 checker tools in `tools/src/`. Not the schema checker tool itself (`tools/src/app/schema-checker/page.tsx`, `analyzeSchema` in `tools/src/lib/seo-tools.ts`) — this skill is the workflow around it: inventory, gap table, fix, validation. And no invented figures anywhere: no traffic numbers, ratings, review counts, or client results the run did not fetch.
+Not a full SEO audit — that is the orchestrator and the 14 specialist agents in `agents/SKILL.md`, plus the checker tools in `tools/src/`. Not the schema checker tool itself (`tools/src/app/schema-checker/page.tsx`, `analyzeSchema` in `tools/src/lib/seo-tools.ts`) — this skill is the workflow around it: inventory, gap table, fix, validation. And no invented figures anywhere: no traffic numbers, ratings, review counts, or client results the run did not fetch.
