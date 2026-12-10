@@ -103,6 +103,24 @@ class PageParserTest(unittest.TestCase):
         p = self.parse(PERFECT_PAGE)
         self.assertEqual(p.schema_types, ["Article"])
 
+    def test_json_ld_array_types_extracted(self):
+        p = self.parse(
+            '<script type="application/ld+json">'
+            '{"@context": "https://schema.org", "@type": ["Product", "Offer"], "name": "x"}'
+            "</script>")
+        self.assertEqual(p.schema_types, ["Product", "Offer"])
+
+    def test_json_ld_graph_types_extracted(self):
+        p = self.parse(
+            '<script type="application/ld+json">'
+            '{"@context": "https://schema.org", "@graph": [{"@type": "WebSite"}, {"@type": "Organization"}]}'
+            "</script>")
+        self.assertEqual(p.schema_types, ["WebSite", "Organization"])
+
+    def test_json_ld_malformed_array_does_not_raise(self):
+        p = self.parse('<script type="application/ld+json">{"@type": ["Broken"</script>')
+        self.assertEqual(p.schema_types, [])
+
     def test_script_and_style_text_not_visible(self):
         p = self.parse("<html><head><style>.x { color: red; }</style>"
                        "<script>var x = 1;</script></head>"
