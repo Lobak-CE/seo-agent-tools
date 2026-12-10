@@ -132,6 +132,15 @@ class PageParser(HTMLParser):
         if self._in_ldjson:
             for m in re.findall(r'"@type"\s*:\s*"([^"]+)"', data):
                 self.schema_types.append(m)
+            # Array form: "@type": ["Product", "Offer"]. The bracket group is
+            # parsed as JSON so nested objects never leak keys as types, and a
+            # malformed block is skipped instead of raising.
+            for m in re.findall(r'"@type"\s*:\s*(\[[^\]]*\])', data):
+                try:
+                    items = json.loads(m)
+                except ValueError:
+                    continue
+                self.schema_types.extend(item for item in items if isinstance(item, str))
         if self._skip:
             return
         if self._in_h1:
