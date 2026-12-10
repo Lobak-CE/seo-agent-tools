@@ -95,6 +95,47 @@ const MAX_BODY = 2 * 1024 * 1024;
 
 /* ---------------- SSRF protection ---------------- */
 
+/** Parses a valid IPv6 literal (with optional zone ID or embedded dotted-quad IPv4) into 16 bytes. */
+function parseIPv6Bytes(ip: string): Uint8Array | null {
+  const withoutZone = ip.split("%")[0].toLowerCase();
+  const parts = withoutZone.split("::");
+  if (parts.length > 2) return null;
+
+  const parseGroups = (segment: string): number[] | null => {
+    if (!segment) return [];
+    const tokens = segment.split(":");
+    const out: number[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (tok.includes(".")) {
+        if (i !== tokens.length - 1) return null;
+        const octets = tok.split(".").map(Number);
+        if (octets.length !== 4 || octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+        out.push((octets[0] << 8) | octets[1], (octets[2] << 8) | octets[3]);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(tok)) return null;
+        out.push(parseInt(tok, 16));
+      }
+    }
+    return out;
+  };
+
+  const head = parseGroups(parts[0]);
+  const tail = parts.length === 2 ? parseGroups(parts[1]) : [];
+  if (!head || !tail) return null;
+
+  const missing = 8 - (head.length + tail.length);
+  if ((parts.length === 1 && missing !== 0) || (parts.length === 2 && missing < 1)) return null;
+
+  const hextets = [...head, ...new Array<number>(missing).fill(0), ...tail];
+  const bytes = new Uint8Array(16);
+  for (let i = 0; i < 8; i++) {
+    bytes[i * 2] = (hextets[i] >> 8) & 0xff;
+    bytes[i * 2 + 1] = hextets[i] & 0xff;
+  }
+  return bytes;
+}
+
 export function isPrivateIp(ip: string): boolean {
   if (net.isIPv4(ip)) {
     const p = ip.split(".").map(Number);
@@ -114,17 +155,41 @@ export function isPrivateIp(ip: string): boolean {
     return false;
   }
   if (net.isIPv6(ip)) {
-    const v = ip.toLowerCase();
-    if (v === "::1" || v === "::") return true; // loopback / unspecified
-    if (v.startsWith("fe8") || v.startsWith("fe9") || v.startsWith("fea") || v.startsWith("feb")) return true; // link-local fe80::/10
-    if (v.startsWith("fc") || v.startsWith("fd")) return true; // unique local fc00::/7
-    if (v.startsWith("ff")) return true; // multicast
-    if (v.startsWith("2001:db8")) return true; // documentation
-    if (v.startsWith("::ffff:")) {
-      const mapped = v.slice("::ffff:".length);
-      if (net.isIPv4(mapped)) return isPrivateIp(mapped);
+    const b = parseIPv6Bytes(ip);
+    if (!b) return true;
+    const isZeroPrefix96 =
+      b[0] === 0 && b[1] === 0 && b[2] === 0 && b[3] === 0 &&
+      b[4] === 0 && b[5] === 0 && b[6] === 0 && b[7] === 0 &&
+      b[8] === 0 && b[9] === 0 && b[10] === 0 && b[11] === 0;
+    const v4Tail = `${b[12]}.${b[13]}.${b[14]}.${b[15]}`;
+    // :: (unspecified) and ::1 (loopback)
+    if (isZeroPrefix96 && b[12] === 0 && b[13] === 0 && b[14] === 0 && (b[15] === 0 || b[15] === 1)) return true;
+    // IPv4-compatible ::/96 (e.g. ::127.0.0.1, ::7f00:1, ::10.0.0.1)
+    if (isZeroPrefix96) return isPrivateIp(v4Tail);
+    // IPv4-mapped ::ffff:0:0/96
+    if (
+      b[0] === 0 && b[1] === 0 && b[2] === 0 && b[3] === 0 &&
+      b[4] === 0 && b[5] === 0 && b[6] === 0 && b[7] === 0 &&
+      b[8] === 0 && b[9] === 0 && b[10] === 0xff && b[11] === 0xff
+    ) {
+      return isPrivateIp(v4Tail);
+    }
+    // NAT64 well-known prefix 64:ff9b::/96 (RFC 6052)
+    if (
+      b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b &&
+      b[4] === 0 && b[5] === 0 && b[6] === 0 && b[7] === 0 &&
+      b[8] === 0 && b[9] === 0 && b[10] === 0 && b[11] === 0
+    ) {
+      return isPrivateIp(v4Tail);
+    }
+    // NAT64 local-use prefix 64:ff9b:1::/48 (RFC 8215)
+    if (b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b && b[4] === 0x00 && b[5] === 0x01) {
       return true;
     }
+    if (b[0] === 0xfe && (b[1] & 0xc0) === 0x80) return true; // link-local fe80::/10
+    if ((b[0] & 0xfe) === 0xfc) return true; // unique local fc00::/7
+    if (b[0] === 0xff) return true; // multicast ff00::/8
+    if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x0d && b[3] === 0xb8) return true; // documentation 2001:db8::/32
     return false;
   }
   return true; // not a parseable IP — treat as unsafe when used as an IP
