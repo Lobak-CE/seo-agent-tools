@@ -113,4 +113,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and Meta-ExternalAgent (#27) (2026-11-30). Claude-Web was retired by
   Anthropic and is not in the list (see Added above).
 
-[Unreleased]: https://github.com/rootsiemen/seo-agent-tools/commits/main
+[Unreleased]: https://github.com/loophalt/seo-agent-tools/commits/main
