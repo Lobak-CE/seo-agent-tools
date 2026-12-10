@@ -14,6 +14,7 @@ Usage:
     python3 botview.py overview https://example.com --json
 """
 
+import html
 import json
 import re
 import ssl
@@ -358,10 +359,20 @@ def parse_sitemap(text):
     Anything else is treated as a page list."""
     if not text:
         return [], []
-    locs = re.findall(r"<loc>([^<]+)</loc>", text)
-    if "<sitemapindex" in text:
-        return [], [u.strip() for u in locs]
-    return [u.strip() for u in locs], []
+    # Allow an optional namespace prefix (<sm:loc>) and CDATA-wrapped
+    # values; unescape XML entities (&amp; -> &) in plain values.
+    # CDATA content is literal, so it is not unescaped.
+    locs = []
+    for cdata, plain in re.findall(
+            r"<(?:[\w.-]+:)?loc(?:\s[^>]*)?>"
+            r"(?:<!\[CDATA\[(.*?)\]\]>|([^<]+))"
+            r"</(?:[\w.-]+:)?loc>", text, re.DOTALL):
+        url = cdata.strip() if cdata else html.unescape(plain.strip())
+        if url:
+            locs.append(url)
+    if re.search(r"<(?:[\w.-]+:)?sitemapindex(?:\s|>|/)", text):
+        return [], locs
+    return locs, []
 
 
 def collect_sitemap_urls(base, max_sitemaps=MAX_SITEMAPS):
