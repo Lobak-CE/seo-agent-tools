@@ -93,7 +93,15 @@ describe("isPrivateIp — IPv6 and unparseable input", () => {
     ["ff02::1", true], // multicast
     ["2001:db8::1", true], // documentation
     ["::ffff:10.0.0.1", true], // IPv4-mapped private
+    ["::ffff:7f00:1", true], // IPv4-mapped loopback (hex form)
     ["::ffff:8.8.8.8", false], // IPv4-mapped public
+    ["::127.0.0.1", true], // IPv4-compatible loopback
+    ["::7f00:1", true], // IPv4-compatible loopback (hex form)
+    ["::10.0.0.1", true], // IPv4-compatible private
+    ["64:ff9b::7f00:1", true], // NAT64 embedded loopback
+    ["64:ff9b::10.0.0.1", true], // NAT64 embedded private
+    ["64:ff9b::8.8.8.8", false], // NAT64 embedded public
+    ["64:ff9b:1::1", true], // NAT64 local-use
     ["2001:4860:4860::8888", false], // Google public DNS
     ["2606:4700:4700::1111", false], // Cloudflare public DNS
     ["not-an-ip", true], // unparseable input is treated as unsafe
@@ -119,6 +127,8 @@ describe("assertSafeUrl — SSRF guard", () => {
     assert.match((await assertSafeUrl(new URL("http://10.0.0.5/"))) ?? "", /Private, loopback/);
     assert.match((await assertSafeUrl(new URL("http://192.168.0.1/"))) ?? "", /Private, loopback/);
     assert.match((await assertSafeUrl(new URL("http://[::1]/"))) ?? "", /Private, loopback/);
+    assert.match((await assertSafeUrl(new URL("http://[::127.0.0.1]/"))) ?? "", /Private, loopback/);
+    assert.match((await assertSafeUrl(new URL("http://[64:ff9b::7f00:1]/"))) ?? "", /Private, loopback/);
     assert.match((await assertSafeUrl(new URL("http://[fe80::1]/"))) ?? "", /Private, loopback/);
   });
 
