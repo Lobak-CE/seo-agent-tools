@@ -1000,8 +1000,20 @@ async function analyzeSchema(url: string, page: FetchResult): Promise<SeoToolRes
 /* ---------------- 3. Sitemap ---------------- */
 
 function extractLocs(xml: string): string[] {
+  // A <loc> may carry a namespace prefix (<sm:loc>), wrap its value in
+  // CDATA, or XML-escape it (&amp; -> &): all three are legal sitemap
+  // XML. Before this fix only a bare <loc>…</loc> was read, so a valid
+  // sitemap using any of them reported "0 URLs listed" — and an escaped
+  // URL was sampled literally (with "&amp;" in it) and reported dead.
+  // CDATA content is literal, so it is not entity-decoded; plain
+  // values are. Mirrors the BotView parse_sitemap() fix (issue #149).
   const out: string[] = [];
-  for (const m of xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) out.push(m[1]);
+  for (const m of xml.matchAll(
+    /<(?:[\w.-]+:)?loc(?:\s[^>]*)?>(?:<!\[CDATA\[([\s\S]*?)\]\]>|([^<]*))<\/(?:[\w.-]+:)?loc>/gi,
+  )) {
+    const url = (m[1] ?? decodeHtmlEntities(m[2] ?? "")).trim();
+    if (url) out.push(url);
+  }
   return out;
 }
 
@@ -1032,7 +1044,7 @@ async function analyzeSitemap(url: string, page: FetchResult): Promise<SeoToolRe
     return finish("sitemap", url, page, checks, "No sitemap could be fetched. Without one, search engines must discover every page by following links.");
   }
   const xml = sitemapRes.body;
-  const isIndex = /<sitemapindex/i.test(xml);
+  const isIndex = /<(?:[\w.-]+:)?sitemapindex(?:\s|>|\/)/i.test(xml);
   checks.push(
     mk("Sitemap format", "pass", isIndex ? "This is a sitemap index that points to child sitemaps." : "This is a standard URL sitemap (urlset)."),
   );
@@ -1059,7 +1071,7 @@ async function analyzeSitemap(url: string, page: FetchResult): Promise<SeoToolRe
       2,
     ),
   );
-  const lastmodCount = (xml.match(/<lastmod>/gi) ?? []).length;
+  const lastmodCount = (xml.match(/<(?:[\w.-]+:)?lastmod>/gi) ?? []).length;
   checks.push(
     mk(
       "<lastmod> dates",
