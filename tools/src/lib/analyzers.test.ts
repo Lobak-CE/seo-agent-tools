@@ -31,6 +31,9 @@ import {
   SCHEMA_GOOD_HTML,
   SCHEMA_INVALID_HTML,
   SCHEMA_NONE_HTML,
+  SITEMAP_CDATA_XML,
+  SITEMAP_ESCAPED_XML,
+  SITEMAP_NS_XML,
   SITEMAP_XML,
   type StubRoute,
 } from "./fixtures";
@@ -156,6 +159,44 @@ describe("sitemap analyzer", () => {
     assert.equal(checkStatus(result, "Sampled URLs are live"), "pass");
     assert.match(result.summary, /2 URLs/);
     assert.equal(result.items?.length, 2);
+  });
+
+  it("scores 100 for a sitemap with namespace-prefixed locs", async (t) => {
+    // <sm:loc> / <sm:lastmod> are legal sitemap XML; before the fix the
+    // analyzer read only bare <loc> tags and reported "0 URLs listed".
+    const restore = installFetchStub(goodPageRoutes({ [`${ORIGIN}/sitemap.xml`]: { status: 200, body: SITEMAP_NS_XML } }));
+    t.after(restore);
+    const result = await runSeoCheck("sitemap", { url: `${ORIGIN}/` });
+    assert.equal(result.score, 100);
+    assert.equal(checkStatus(result, "URL count"), "pass");
+    assert.equal(checkStatus(result, "<lastmod> dates"), "pass");
+    assert.match(result.summary, /2 URLs/);
+  });
+
+  it("scores 100 for a sitemap with CDATA-wrapped locs", async (t) => {
+    const restore = installFetchStub(goodPageRoutes({ [`${ORIGIN}/sitemap.xml`]: { status: 200, body: SITEMAP_CDATA_XML } }));
+    t.after(restore);
+    const result = await runSeoCheck("sitemap", { url: `${ORIGIN}/` });
+    assert.equal(result.score, 100);
+    assert.equal(checkStatus(result, "URL count"), "pass");
+    assert.match(result.summary, /2 URLs/);
+  });
+
+  it("decodes XML-escaped &amp; in locs instead of sampling a dead URL", async (t) => {
+    // The escaped URL is live at its decoded form; before the fix the
+    // analyzer sampled the literal "...?a=1&amp;b=2" and reported it dead.
+    const restore = installFetchStub(
+      goodPageRoutes({
+        [`${ORIGIN}/sitemap.xml`]: { status: 200, body: SITEMAP_ESCAPED_XML },
+        [`${ORIGIN}/?a=1&b=2`]: { status: 200, body: GOOD_HTML },
+      }),
+    );
+    t.after(restore);
+    const result = await runSeoCheck("sitemap", { url: `${ORIGIN}/` });
+    assert.equal(result.score, 100);
+    assert.equal(checkStatus(result, "URL count"), "pass");
+    assert.equal(checkStatus(result, "Sampled URLs are live"), "pass");
+    assert.ok((result.items ?? []).some((i) => i.label === "https://example.com/?a=1&b=2"));
   });
 
   it("scores 0 with no sitemap and none declared in robots.txt", async (t) => {
