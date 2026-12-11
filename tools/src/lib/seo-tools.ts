@@ -832,9 +832,12 @@ function getPath(obj: unknown, path: string): unknown {
   return cur;
 }
 
-async function analyzeSchema(url: string, page: FetchResult): Promise<SeoToolResult> {
-  const html = page.body;
-  const checks: WCheck[] = [];
+interface TypedSchemaNode {
+  type: string;
+  node: Record<string, unknown>;
+}
+
+function readJsonLd(html: string) {
   const blocks = html.match(/<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi) ?? [];
   const parsed: unknown[] = [];
   let invalid = 0;
@@ -846,38 +849,60 @@ async function analyzeSchema(url: string, page: FetchResult): Promise<SeoToolRes
       invalid++;
     }
   }
+  return { blockCount: blocks.length, parsed, invalid };
+}
+
+function collectSchemaNodes(parsed: unknown[]): TypedSchemaNode[] {
+  const typedNodes: TypedSchemaNode[] = [];
+  const pending = parsed.slice().reverse();
+  while (pending.length) {
+    const node = pending.pop();
+    if (!node || typeof node !== "object") continue;
+    if (!Array.isArray(node)) {
+      const rec = node as Record<string, unknown>;
+      const types = rec["@type"];
+      if (typeof types === "string") {
+        typedNodes.push({ type: types, node: rec });
+      } else if (Array.isArray(types)) {
+        for (const type of types) {
+          if (typeof type === "string") typedNodes.push({ type, node: rec });
+        }
+      }
+    }
+    const values = Array.isArray(node) ? node : Object.values(node);
+    for (let i = values.length - 1; i >= 0; i--) pending.push(values[i]);
+  }
+  return typedNodes;
+}
+
+function schemaTypeSet(nodes: TypedSchemaNode[]): Set<string> {
+  return new Set(nodes.map(({ type }) => type));
+}
+
+async function analyzeSchema(url: string, page: FetchResult): Promise<SeoToolResult> {
+  const html = page.body;
+  const checks: WCheck[] = [];
+  const { blockCount, parsed, invalid } = readJsonLd(html);
   checks.push(
     mk(
       "JSON-LD present",
-      blocks.length > 0 ? "pass" : "fail",
-      blocks.length > 0 ? `${blocks.length} JSON-LD block${blocks.length === 1 ? "" : "s"} found on the page.` : "No JSON-LD structured data found — the page is invisible to rich results.",
+      blockCount > 0 ? "pass" : "fail",
+      blockCount > 0 ? `${blockCount} JSON-LD block${blockCount === 1 ? "" : "s"} found on the page.` : "No JSON-LD structured data found — the page is invisible to rich results.",
       3,
     ),
   );
-  if (blocks.length > 0) {
+  if (blockCount > 0) {
     checks.push(
       mk(
         "JSON-LD is valid JSON",
         invalid === 0 ? "pass" : "fail",
-        invalid === 0 ? "Every JSON-LD block parses as valid JSON." : `${invalid} of ${blocks.length} JSON-LD block(s) contain invalid JSON and will be ignored by Google.`,
+        invalid === 0 ? "Every JSON-LD block parses as valid JSON." : `${invalid} of ${blockCount} JSON-LD block(s) contain invalid JSON and will be ignored by Google.`,
         2,
       ),
     );
   }
-  // Collect typed nodes.
-  const typedNodes: { type: string; node: Record<string, unknown> }[] = [];
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) return node.forEach(walk);
-    if (node && typeof node === "object") {
-      const rec = node as Record<string, unknown>;
-      const t = rec["@type"];
-      const types = typeof t === "string" ? [t] : Array.isArray(t) ? t.filter((x): x is string => typeof x === "string") : [];
-      for (const type of types) typedNodes.push({ type, node: rec });
-      Object.values(rec).forEach(walk);
-    }
-  };
-  parsed.forEach(walk);
-  const typeNames = [...new Set(typedNodes.map((n) => n.type))].sort();
+  const typedNodes = collectSchemaNodes(parsed);
+  const typeNames = [...schemaTypeSet(typedNodes)].sort();
   checks.push(
     mk(
       "Schema types found",
@@ -889,7 +914,7 @@ async function analyzeSchema(url: string, page: FetchResult): Promise<SeoToolRes
   const hasContext = parsed.some(
     (p) => p && typeof p === "object" && "@context" in (p as Record<string, unknown>),
   );
-  if (blocks.length > 0) {
+  if (blockCount > 0) {
     checks.push(
       mk("@context declared", hasContext ? "pass" : "warn", hasContext ? "Top-level @context is declared (schema.org)." : "No top-level @context found — nested @graph blocks may still carry it."),
     );
@@ -1565,10 +1590,7 @@ async function analyzeLocal(url: string, page: FetchResult): Promise<SeoToolResu
   const checks: WCheck[] = [];
   const items: SeoResultItem[] = [];
   // Schema types on the page.
-  const types = new Set<string>();
-  for (const block of html.match(/<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi) ?? []) {
-    for (const m of block.matchAll(/"@type"\s*:\s*"([^"]+)"/g)) types.add(m[1]);
-  }
+  const types = schemaTypeSet(collectSchemaNodes(readJsonLd(html).parsed));
   const localTypes = [...types].filter((t) => /LocalBusiness|Store|Restaurant|Dentist|Attorney|Plumber|Electrician|HVAC|ProfessionalService|MedicalBusiness|AutoRepair/i.test(t));
   checks.push(
     mk(
@@ -1815,10 +1837,7 @@ function buildProfile(label: string, page: FetchResult): PageProfile {
   const desc = getMeta(html, "description");
   const text = visibleText(html);
   const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
-  const types = new Set<string>();
-  for (const block of html.match(/<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi) ?? []) {
-    for (const m of block.matchAll(/"@type"\s*:\s*"([^"]+)"/g)) types.add(m[1]);
-  }
+  const types = schemaTypeSet(collectSchemaNodes(readJsonLd(html).parsed));
   const links = countLinks(html, page.finalUrl);
   const images = collectImages(html, page.finalUrl);
   const base = {

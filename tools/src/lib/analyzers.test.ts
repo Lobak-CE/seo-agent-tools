@@ -293,7 +293,25 @@ describe("images analyzer", () => {
   });
 });
 
+const ARRAY_TYPE_HTML = `
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@graph":[
+      {"@type":["LocalBusiness","Store"],"name":"Example Shop"},
+      {"@type":["Store"]}
+    ]}
+  </script>
+  <script type="application/ld+json">{"@type":"Organization",}</script>
+`;
+
 describe("local analyzer", () => {
+
+  it("finds local schema in an array and ignores malformed JSON-LD", async (t) => {
+    const restore = installFetchStub(goodPageRoutes({ [`${ORIGIN}/`]: { status: 200, body: ARRAY_TYPE_HTML } }));
+    t.after(restore);
+    const result = await runSeoCheck("local", { url: `${ORIGIN}/` });
+    assert.equal(checkStatus(result, "LocalBusiness schema"), "pass");
+    assert.equal(result.items?.find((i) => i.label === "Schema types")?.value, "LocalBusiness, Store");
+  });
   it("scores 100 with LocalBusiness schema, NAP and a Maps link", async (t) => {
     const restore = installFetchStub(goodPageRoutes({ [`${ORIGIN}/`]: { status: 200, body: LOCAL_HTML } }));
     t.after(restore);
@@ -397,6 +415,24 @@ describe("ai-readiness analyzer", () => {
 });
 
 describe("competitor analyzer", () => {
+
+  it("counts unique schema types from arrays and strings, not malformed JSON-LD", async (t) => {
+    const restore = installFetchStub(
+      goodPageRoutes({
+        [`${ORIGIN}/`]: { status: 200, body: ARRAY_TYPE_HTML },
+        "https://example.org/": { status: 200, body: SCHEMA_GOOD_HTML },
+      }),
+    );
+    t.after(restore);
+    const result = await runSeoCheck("competitor", { url: `${ORIGIN}/`, url2: "https://example.org/" });
+    assert.deepEqual(result.compare?.rows.find((r) => r.label === "Schema types"), {
+      label: "Schema types", a: "2", b: "2",
+    });
+    assert.equal(
+      result.items?.find((i) => i.label === "Schema types")?.value,
+      "You: LocalBusiness, Store · Competitor: Article, Person",
+    );
+  });
   it("scores 100 vs a thin competitor page (100 vs 37)", async (t) => {
     const restore = installFetchStub(
       goodPageRoutes({ "https://example.org/": { status: 200, body: COMPETITOR_HTML } }),
